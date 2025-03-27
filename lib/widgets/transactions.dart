@@ -1,13 +1,12 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:kuf/widgets/transaction_tile.dart';
-
-import '../models/transaction_model.dart';
-import '../services/transactions_service.dart';
+import 'package:fluttertoast/fluttertoast.dart';
+import 'package:kuf/models/contributions_model.dart';
+import 'package:kuf/models/loan_model.dart';
+import 'package:kuf/services/contributions_service.dart';
+import 'package:kuf/services/loans_service.dart';
 import '../utils/constants.dart';
-import 'approvals.dart';
-import 'balance_card.dart';
+import 'contribution_tile.dart';
+import 'loan_tile.dart';
 import 'loading.dart';
 
 class TransactionsWidget extends StatefulWidget {
@@ -19,20 +18,16 @@ class TransactionsWidget extends StatefulWidget {
 
 class _TransactionsWidgetState extends State<TransactionsWidget> {
   bool isFetchingTransactions = false;
-  final TextEditingController amountController = TextEditingController();
-  final TextEditingController phoneController = TextEditingController();
-
-  List<Transaction> transactions = [];
+  bool isToggling = false;
+  bool showContributions = true;
+  List<Contribution> contributions = [];
+  List<LoanModel> loans = [];
   String? fetchError;
-  final TransactionService transactionService = TransactionService();
-
-  // Define a dynamic label here
-  String label = "My Account Balance"; // Default value for the label
+  ContributionsService transactionService = ContributionsService();
 
   @override
   void initState() {
     super.initState();
-    // Fetch transactions when the widget is initialized
     WidgetsBinding.instance.addPostFrameCallback((_) {
       fetchTransactions();
     });
@@ -44,84 +39,146 @@ class _TransactionsWidgetState extends State<TransactionsWidget> {
     });
 
     try {
-      // Assuming you want to fetch transactions for a specific user, you can pass the userId here
-      final fetchedTransactions = await transactionService.fetchTransactions('userId'); // Replace with actual userId
+      final fetchedContributions = await transactionService.fetchLedgerEntries();
+      final fetchedLoans = await LoansService().fetchLoans();
       setState(() {
-        transactions = fetchedTransactions;
+        contributions = fetchedContributions;
+        loans = fetchedLoans;
         isFetchingTransactions = false;
       });
-    } catch (error) {
+    } catch (e) {
       setState(() {
         isFetchingTransactions = false;
-        fetchError = 'Failed to load transactions. Please try again.';
+        fetchError = 'Failed to load. Please try again later.';
       });
+      Fluttertoast.showToast(
+        msg: '$e',
+        toastLength: Toast.LENGTH_SHORT,
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: kprimaryGreen,
+        textColor: ksecondaryOrange,
+        fontSize: 16.0,
+      );
     }
+  }
+
+  Future<void> toggleView(bool showContributionsTab) async {
+    setState(() {
+      isToggling = true;
+    });
+
+    await Future.delayed(const Duration(milliseconds: 500));
+
+    setState(() {
+      showContributions = showContributionsTab;
+      isToggling = false;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    double totalContributions = contributions
+        .where((c) => c.status == 'Paid')
+        .fold(0.0, (sum, item) => sum + (item.amount ?? 0.0));
+
     Widget body;
 
     if (isFetchingTransactions) {
-      body = const LoadingScreen(
-        information: 'Fetching transactions...',
-      );
-    } else if (transactions.isNotEmpty) {
+      body = const LoadingScreen(information: 'Fetching transactions...');
+    } else if (isToggling) {
+      body = const LoadingScreen(information: 'Loading...');
+    } else if (contributions.isNotEmpty || loans.isNotEmpty) {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          BalanceCardWidget(
-            phoneController: phoneController,
-            amountController: amountController,
-            label: label, // Pass the dynamic label here
-          ),
           Padding(
-            padding: const EdgeInsets.only(top: 15),
-            child: Text(
-              'Transactions',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontFamily: GoogleFonts.poppins().fontFamily,
-              ),
+            padding: const EdgeInsets.only(top: 0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                GestureDetector(
+                  onTap: () => toggleView(true),
+                  child: Text(
+                    'Contributions',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: showContributions ? kprimaryGreen : Colors.grey,
+                    ),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => toggleView(false),
+                  child: Text(
+                    'Loans',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: !showContributions ? kprimaryGreen : Colors.grey,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const Divider(
-            color: kprimaryGreen,
-          ),
+          const Divider(color: kprimaryGreen),
+          if (showContributions)
+            Card(
+              elevation: 4,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              margin: const EdgeInsets.all(12),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Text(
+                      'Total Contributions',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey.shade800,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    Padding(
+                      padding: const EdgeInsets.only(left: 16.0), // Adjust margin as needed
+                      child: Text(
+                        'KES. ${totalContributions.toStringAsFixed(2)}',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).primaryColor,
+                        ),
+                      ),
+                    )
+
+                  ],
+                ),
+              ),
+            ),
           Expanded(
             child: ListView.builder(
-              itemCount: transactions.length,
+              itemCount: showContributions ? contributions.length : loans.length,
               itemBuilder: (context, index) {
-                int reverseIndex = transactions.length - index - 1;
+                int reverseIndex = showContributions
+                    ? contributions.length - index - 1
+                    : loans.length - index - 1;
 
-                return TransactionTile(
-                  transaction: transactions[reverseIndex],
-                );
+                return showContributions
+                    ? ContributionTile(contribution: contributions[reverseIndex])
+                    : LoanTile(loan: loans[reverseIndex]);
               },
             ),
           ),
         ],
       );
     } else if (fetchError != null) {
-      body = Center(
-        child: Text(fetchError ?? ''),
-      );
+      body = Center(child: Text(fetchError ?? 'No transactions available at the moment.'));
     } else {
-      body = Center(
-        child: const Text('No transactions found.'),
-      );
+      body = const Center(child: Text('No transactions found.'));
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Financial Statements'),
-      ),
-      body: body,
-    );
-  }
-
-  @override
-  void dispose() {
-    super.dispose();
+    return Scaffold(body: body);
   }
 }

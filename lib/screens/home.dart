@@ -1,16 +1,18 @@
-import 'package:flutter/cupertino.dart';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:iconly/iconly.dart';
+import 'package:kuf/services/user_service.dart';
+import 'package:kuf/widgets/add_user_widget.dart';
 import 'package:kuf/widgets/app_logo.dart';
 import 'package:kuf/widgets/transactions.dart';
+import '../services/auth_service.dart';
 import '../utils/constants.dart';
+import '../widgets/add_contribution_widget.dart';
+import '../widgets/add_loan_widget.dart';
 import '../widgets/approvals.dart';
-import '../widgets/custom_elevated_button.dart';
-import '../widgets/custom_text_field.dart';
 import '../widgets/home.dart';
-import '../widgets/roles_permission_widget.dart';
 
-/// Home Screen
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -18,136 +20,176 @@ class HomeScreen extends StatefulWidget {
   _HomeScreenState createState() => _HomeScreenState();
 }
 
+final AuthService _loginService = AuthService();
+
 class _HomeScreenState extends State<HomeScreen> {
-  // PageController to manage PageView
   PageController _pageController = PageController();
   int _currentIndex = 0;
 
+  void reloadToPage(int pageIndex) {
+    setState(() {
+      _currentIndex = pageIndex;
+      _pageController.jumpToPage(pageIndex); // Jump to the specified page
+    });
+  }
+  User? currentUser = FirebaseAuth.instance.currentUser; // Get the logged-in user
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      floatingActionButton: _currentIndex != 0
-          ? const SizedBox()
-          : FloatingActionButton(
+      floatingActionButton: (_currentIndex == 0 || _currentIndex == 2)
+          ? FloatingActionButton(
         foregroundColor: Colors.white,
         backgroundColor: kprimaryGreen,
         onPressed: () {
-
-              showModalBottomSheet(
-                backgroundColor: Colors.white,
-                shape: const RoundedRectangleBorder(
-                    borderRadius: BorderRadiusDirectional.vertical(
-                        top: Radius.circular(10))),
-                context: context,
-                builder: (context) {
-                  return Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2, // Adjust padding as needed
+          showModalBottomSheet(
+            context: context,
+            isScrollControlled: true,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            builder: (context) {
+              if (_currentIndex == 0) {
+                return AddUserWidget();
+              } else if (_currentIndex == 2) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (UserService().getLoggedInUserRole() == "Admin")
+                      ListTile(
+                        leading: const Icon(Icons.account_balance_wallet),
+                        title: const Text('Add Contribution'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                            ),
+                            builder: (context) => AddContributionWidget(),
+                          );
+                        },
+                      ),
+                    ListTile(
+                      leading: const Icon(Icons.attach_money),
+                      title: const Text('Add Loan'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                          ),
+                          builder: (context) => AddLoanWidget(),
+                        );
+                      },
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.all(8), // Padding below the label
-                          child: Center(
-                            child: Text(
-                              'Add User Details', // Label text
-                              style: TextStyle(
-                                fontSize: 20, // Adjust font size
-                                fontWeight: FontWeight.bold, // Bold font
-                                color: Colors.black, // Adjust color
-                                fontFamily: 'Roboto', // Replace with your desired font family
-                              ),
+                  ],
+                );
+
+              }
+              return const SizedBox();
+            },
+          );
+        },
+
+        child: const Icon(Icons.add),
+      )
+          : const SizedBox(), // Hides the button for other indices
+
+
+      extendBody: true,
+
+      // Header Section
+      body: Column(
+        children: [
+          // Header with weighted layout
+          Expanded(
+            flex: 2,
+            child: Container(
+              color: Colors.white,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const AppLogo(width: 200),
+                  IconButton(
+                    onPressed: () {
+                      showMenu(
+                        context: context,
+                        position: RelativeRect.fromLTRB(50, 96, 10, 0),
+                        items: [
+                          PopupMenuItem(
+                            enabled: false,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text(
+                                  'Profile',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.black,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  currentUser?.email ?? 'No Email', // Ensures a default value if email is null
+                                  style: const TextStyle(color: ksecondaryOrange),
+                                ),
+
+                                TextButton(
+                                  onPressed: () {
+                                    Navigator.pop(context);
+                                    _loginService.logout(context);
+                                  },
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: kprimaryGreen,
+                                    textStyle: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontFamily: 'Roboto', // Clean and modern (default on Android)
+
+                                    ),
+                                  ),
+                                  child: const Text('Logout'),
+                                ),
+                              ],
                             ),
                           ),
-                        ),
-
-                        Expanded(
-                          child: ListView(
-                            children: [
-                              // Placeholder for error message
-                              const SizedBox(),
-                              AppTextField(
-                                labelText: 'Enter Full Name',
-                              ),
-                              AppTextField(
-                                onFieldSubmitted: (val) {
-                                  // Placeholder for withdraw logic
-                                },
-                                kType: TextInputType.phone,
-                                labelText: 'Enter Phone No',
-                                suffixIcon: const Icon(
-                                  Icons.phone,
-                                ),
-                              ),
-                              AppTextField(
-                                onFieldSubmitted: (val) {
-                                  // Placeholder for withdraw logic
-                                },
-                                kType: TextInputType.phone,
-                                labelText: 'Enter ID No',
-                              ),
-                              const CupertinoActivityIndicator(
-                                color: ksecondaryOrange,
-                                radius: 16,
-                              ),
-                              CustomElevatedBtnWidget(
-                                label: 'Submit',
-                                onPressed: () async {
-                                  // Placeholder for adding user
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              );
-        },
-        child: const Icon(
-          Icons.add,
-        ),
-      ),
-      extendBody: true,
-      appBar: AppBar(
-        title: const Padding(
-          padding:EdgeInsets.all(0),
-          child: AppLogo(
-            width: 200,
+                        ],
+                      );
+                    },
+                    icon: const Icon(Icons.person, color: kprimaryGreen),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
-        actions: [
-          IconButton(
-            onPressed: () {},
-            icon: const Badge(
-              child: Icon(
-                Icons.notifications,
+
+          // Body Section
+          Expanded(
+            flex: 8,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: PageView(
+                controller: _pageController,
+                onPageChanged: (index) {
+                  setState(() {
+                    _currentIndex = index;
+                  });
+                },
+                children: const <Widget>[
+                  HomeWidget(),
+                  ApprovalsWidget(),
+                  TransactionsWidget(),
+                ],
               ),
             ),
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: PageView(
-          controller: _pageController,
-          onPageChanged: (index) {
-            setState(() {
-              _currentIndex = index;
-            });
-          },
-          children: const <Widget>[
-            // Add your widgets here
-             HomeWidget(),
-             ApprovalsWidget(),
-             TransactionsWidget(),
-             RolesPermissionWidget(),
-          ],
-        ),
-      ),
+
+      // Bottom Navigation Bar
       bottomNavigationBar: Theme(
         data: Theme.of(context).copyWith(
           canvasColor: kprimaryGreen,
@@ -164,17 +206,20 @@ class _HomeScreenState extends State<HomeScreen> {
             });
             _pageController.jumpToPage(index);
           },
-          items: [bottomBarItemBuilder('Users', IconlyBold.home),
+          items: [
+            bottomBarItemBuilder('Users', IconlyBold.home),
             bottomBarItemBuilder('Approvals', Icons.pending_actions_rounded),
             bottomBarItemBuilder('Transaction', IconlyBold.wallet),
-            bottomBarItemBuilder('Setups', Icons.shield),
+           /* bottomBarItemBuilder('Setups', Icons.shield),*/
           ],
         ),
       ),
     );
   }
 
-  BottomNavigationBarItem bottomBarItemBuilder(String label, IconData? icon) {
+
+  BottomNavigationBarItem bottomBarItemBuilder(String label,
+      IconData ? icon) {
     return BottomNavigationBarItem(
       icon: Icon(icon),
       label: label,
@@ -187,5 +232,9 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 }
+
+
+
+
 
 

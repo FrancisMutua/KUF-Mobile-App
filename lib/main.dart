@@ -1,17 +1,15 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:kuf/screens/home.dart';
 import 'package:kuf/screens/splash.dart';
 import 'package:kuf/screens/login.dart';
 import 'package:kuf/utils/constants.dart';
 
 void main() async {
-  // Ensure widgets are initialized before Firebase
   WidgetsFlutterBinding.ensureInitialized();
-  // Initialize Firebase
   await Firebase.initializeApp();
 
-  // Run the app after initialization
   runApp(const MyApp());
 }
 
@@ -20,6 +18,15 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Set system overlay style here
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.white, // Match the app background
+        statusBarIconBrightness: Brightness.dark, // Dark icons
+        statusBarBrightness: Brightness.light, // For iOS
+      ),
+    );
+
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
@@ -31,7 +38,6 @@ class MyApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      // Define routes
       initialRoute: '/',
       routes: {
         '/': (context) => const SplashScreen(),

@@ -12,6 +12,7 @@ class AppTextField extends StatelessWidget {
   final TextInputType? kType;
   final VoidCallback? onPressed;
   final Function(String)? onFieldSubmitted;
+  final Function(String)? onChanged; // Made optional
   final Widget? suffixIcon;
   final List<TextInputFormatter>? inputFormatters;
 
@@ -27,6 +28,7 @@ class AppTextField extends StatelessWidget {
     this.kType,
     this.inputFormatters,
     this.onFieldSubmitted,
+    this.onChanged, // Now optional
   });
 
   @override
@@ -34,10 +36,12 @@ class AppTextField extends StatelessWidget {
     final border = UnderlineInputBorder(
       borderSide: BorderSide(color: Theme.of(context).dividerColor, width: 0.5),
     );
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 30.0),
       child: TextFormField(
         onFieldSubmitted: onFieldSubmitted,
+        onChanged: onChanged, // Now supported but optional
         inputFormatters: inputFormatters,
         onTap: onPressed,
         readOnly: readOnly ?? false,
@@ -46,7 +50,8 @@ class AppTextField extends StatelessWidget {
         decoration: InputDecoration(
           enabledBorder: border,
           focusedBorder: border.copyWith(
-              borderSide: const BorderSide(color: kprimaryGreen)),
+            borderSide: const BorderSide(color: kprimaryGreen),
+          ),
           contentPadding: const EdgeInsets.symmetric(horizontal: 15),
           suffixIcon: suffixIcon,
           label: labelText != null ? Text(labelText!) : null,

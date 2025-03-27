@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:kuf/services/contributions_service.dart';
 import 'package:kuf/widgets/app_logo.dart';
 import 'package:kuf/widgets/custom_elevated_button.dart';
 import '../services/auth_service.dart';
@@ -21,29 +22,27 @@ class _LoginScreenState extends State<LoginScreen> {
 
   final _formKey = GlobalKey<FormState>();
 
-  final LoginService _loginService = LoginService();
+  final AuthService _loginService = AuthService();
+  final ContributionsService _contributionsService = ContributionsService();
 
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) {
-      return; // If validation fails, stop
+      return;
     }
 
     setState(() {
-      _isLoading = true; // Show loading indicator
+      _isLoading = true;
     });
 
     try {
-      // Trigger login via service
-      User? user=await _loginService.login(
+      User? user = await _loginService.login(
         _emailController.text.trim(),
         _passwordController.text.trim(),
       );
       if (user != null) {
-        // Login successful
         Navigator.pushReplacementNamed(context, '/home');
       }
-    }  catch (e) {
-      // Show error using toast
+    } catch (e) {
       Fluttertoast.showToast(
         msg: '$e',
         toastLength: Toast.LENGTH_SHORT,
@@ -53,11 +52,24 @@ class _LoginScreenState extends State<LoginScreen> {
         textColor: ksecondaryOrange,
         fontSize: 16.0,
       );
-    }
-    finally {
+    } finally {
       setState(() {
-        _isLoading = false; // Hide loading indicator
+        _isLoading = false;
       });
+    }
+  }
+
+  Future<void> _resetPassword() async {
+    String email = _emailController.text.trim();
+    if (email.isEmpty) {
+      Fluttertoast.showToast(msg: "Please enter your email to reset password");
+      return;
+    }
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      Fluttertoast.showToast(msg: "Password reset email sent!");
+    } catch (e) {
+      Fluttertoast.showToast(msg: "Error: $e");
     }
   }
 
@@ -116,7 +128,21 @@ class _LoginScreenState extends State<LoginScreen> {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 30),
+                  const SizedBox(height: 10),
+
+                  /// Reset Password Button
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _resetPassword,
+                      child: const Text(
+                        'Reset Password?',
+                        style: TextStyle(color: ksecondaryOrange),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
                   if (_isLoading)
                     const CircularProgressIndicator()
                   else
@@ -127,25 +153,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         onPressed: _handleLogin,
                       ),
                     ),
-                  const SizedBox(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Text("Don't have an account? "),
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.pushReplacementNamed(context, '/signup');
-                        },
-                        child: const Text(
-                          'Sign Up',
-                          style: TextStyle(
-                            color: ksecondaryOrange,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),
