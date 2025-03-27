@@ -22,7 +22,7 @@ class CustomTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return TextFormField(
-      obscureText: isPassword,
+      obscureText: isPassword?isPassword:false,
       controller: controller,
       keyboardType: keyboardType,
       validator: validator, // Using the validator function here
